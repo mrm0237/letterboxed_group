@@ -97,3 +97,12 @@
   - The main loop that calls everyone else’s procedures
   - The 3-second failure box timing (syscall 32 for sleep)
   - Audio as a bonus, plus the README and final testing
+
+## Opening It In MARS
+- Open testfile.asm
+- Open test_dictionary.asm
+- Open main.asm
+- Open dictionary.asm
+- Open gamelogic.asm
+- Open graphics.asm
+  - Run them in that order
