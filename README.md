@@ -105,5 +105,5 @@
 - Open dictionary.asm
 - Open gamelogic.asm
 - Open graphics.asm
-  - In graphics.asm, enable the Bitmap display and make the Display Height of Pixels 1024
+  - In graphics.asm, enable the Bitmap display and make the Display Height of Pixels 1024 and use your mouse to pull down the display
 - Run them in that order
