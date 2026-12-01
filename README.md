@@ -6,7 +6,7 @@ Cover all twelve letters by chaining dictionary words. Each word has 3–15 lett
 
 ## Open the graphical game on a Mac
 
-1. Extract the ZIP. Put your MARS 4.5 JAR beside `Play.command` or in Downloads. Open `Play.command` from the extracted folder. You can also open Terminal in that folder and run `sh Play.command`.
+1. Download and extract this repository. Open Terminal in the extracted folder. Put your MARS 4.5 JAR beside `Play.command` or in Downloads. Open `Play.command` from the extracted folder. You can also open Terminal in that folder and run `sh Play.command`.
 2. In MARS, open **File → Open → main.asm**. Use the default memory configuration, enable pseudo-instructions, and turn off **Assemble all files in directory**, **Delayed branching**, and **Popup dialog for input syscalls**. Set the run speed to its maximum and choose **Run → Assemble**.
 3. Open **Tools → Bitmap Display**. Set both unit dimensions to **1**, both display dimensions to **512**, and the base to **0x10010000 (static data)**. Click **Connect to MIPS**, then **Run → Go** in the main window. The game draws the board automatically and enables its MIDI sound effects at startup.
 4. Click in the **Run I/O** pane. When the prompt appears, type **A**, **L**, then **E**, watching each selection. Press **Enter once** to submit. The airship flies, the path turns red, and the next prompt already contains **E**. Try **I** to see a same-side rejection, then **W** to draw a new purple segment.
@@ -28,11 +28,10 @@ The bitmap shows instructions for the active input mode. To start with the MMIO 
 
 **Errors and scoring.** An off-board letter, a move on the same side (including an immediate repeat), or a sixteenth letter is rejected before it can change the path. Submitting fewer than three letters or a word missing from the dictionary leaves the draft available to edit. Clearing a draft removes its purple path and keeps any required starting letter. Accepted words and red paths stay on the board. The carried first letter is locked. Only an accepted submission updates the red path, last word, score, and letter coverage.
 
-The first board is repeatable for teaching. Every generated board has a stored two-word route. After a win, the star scales with words used and the console shows the session’s best word count. After a relay loss or win, use RR or /NEXT.
+Use main.asm for the repeatable opening board. Use /NEXT in the same running game to request a generated board. Every generated board has a stored two-word route. After a win, the star scales with words used and the console shows the session’s best word count. After a relay loss or win, enter /RR or /NEXT in graphical Run I/O.
 
 ## Project materials
 
 - [Implementation report and presentation guide](REPORT.md)
-- [Regression tests](tests/regression.py). Run `MARS_JAR=/absolute/path/to/Mars4_5.jar python3 tests/regression.py` from the project folder. `MARS_CLASSES` can instead point to the official MARS repository containing its compiled classes.
-
-The included PlayStation and DOS editions have their own controls and build instructions in [the bonus guide](bonus/README.md).
+- For a quick check, submit ALE on the opening board. Press minus at the carried E. The game should display START WITH E. Add WE and submit to accept EWE. Press 0 to restart, then use /NEXT to generate a board.
+- The separate Letter-Boxed-Final.zip distribution contains the PlayStation and DOS bonus editions and their build instructions.
