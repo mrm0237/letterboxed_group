@@ -60,7 +60,6 @@ resetHistory:
     sw $zero,statusText
     sw $zero,usedLetters
     sw $zero,wordCount
-    sw $zero,historyCount
     sw $zero,connector
     sw $zero,finished
     sw $zero,acceptedLength
@@ -198,7 +197,7 @@ deleteOne:
     lw $t0,currentLength
     lw $t1,connector
     beqz $t1,canDelete
-    beq $t0,1,undoPrevious
+    beq $t0,1,badChain
 canDelete:
     beqz $t0,echoDraft
     addiu $t0,$t0,-1
@@ -246,8 +245,6 @@ submit:
     jal updateWordCount
     move $a0,$s0
     jal rememberWord
-    move $a0, $s0
-    jal saveHistory
     jal clearDraft
     la $a0,acceptedText
     jal puts
@@ -277,9 +274,6 @@ checkAfterFlight:
     li $a0,40
     jal soundCue
     b afterWin
-undoPrevious:
-	jal undoWord
-	b deleteCue
 acceptedCue:
     lw $t0,connector
     sb $t0,currentWord
