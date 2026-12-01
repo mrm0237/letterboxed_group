@@ -57,6 +57,7 @@ resetHistory:
     sw $zero,statusText
     sw $zero,usedLetters
     sw $zero,wordCount
+	sw $zero,historyCount
     sw $zero,connector
     sw $zero,finished
     sw $zero,acceptedLength
@@ -194,7 +195,7 @@ deleteOne:
     lw $t0,currentLength
     lw $t1,connector
     beqz $t1,canDelete
-    beq $t0,1,badChain
+    beq $t0,1,undoPrevious
 canDelete:
     beqz $t0,echoDraft
     addiu $t0,$t0,-1
