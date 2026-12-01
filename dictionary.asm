@@ -622,33 +622,12 @@ gp_try:
 	j gp_done
 	
 gp_fallback:
-	li $t0, 'L'
-	sb $t0, 0($s5)
-	li $t0, 'O'
-	sb $t0, 1($s5)
-	li $t0, 'U'
-	sb $t0, 2($s5)
-	li $t0, 'A'
-	sb $t0, 3($s5)
-	li $t0, 'D'
-	sb $t0, 4($s5)
-	li $t0, 'N'
-	sb $t0, 5($s5)
-	li $t0, 'B'
-	sb $t0, 6($s5)
-	li $t0, 'K'
-	sb $t0, 7($s5)
-	li $t0, 'P'
-	sb $t0, 8($s5)
-	li $t0, 'E'
-	sb $t0, 9($s5)
-	li $t0, 'S'
-	sb $t0, 10($s5)
-	li $t0, 'Y'
-	sb $t0, 11($s5)
-	li $v0, 0				## no solution words for the fallback
-	li $v1, 0
-	
+    la $a0, openingFirst
+    la $a1, openingSecond
+    move $a2, $s5
+    jal assign_sides
+    la $v0, openingFirst
+    la $v1, openingSecond
 gp_done:
 	lw $ra, 0($sp)
 	lw $s0, 4($sp)
