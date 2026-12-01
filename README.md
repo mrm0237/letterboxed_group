@@ -1,5 +1,7 @@
 # Letter Boxed | Twelve-letter relay
 
+- Authored by: Connor Burley, Eadan Lachover, Riggs McLeod, Elise Morhack
+
 Cover all twelve letters by chaining dictionary words. Each word has 3–15 letters. Consecutive letters must come from different sides, and each new word starts with the previous word’s last letter. A letter can appear again after crossing to another side. Aim for two accepted words.
 
 ## Open the graphical game on a Mac
