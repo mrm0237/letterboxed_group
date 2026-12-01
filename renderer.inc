@@ -1,7 +1,7 @@
 # Shared 512 x 512 renderer adapted from Connor Burley's standalone demo.
-.eqv AZURE 0xd6edf4
-.eqv BLUE 0x166077
-.eqv CHARCOAL 0x3c4142
+.eqv AZURE 0xafe0fb
+.eqv BLUE 0x127f99
+.eqv CHARCOAL 0x101418
 .eqv BLACK 0x000000
 .eqv WHITE 0xffffff
 .eqv ORANGE 0x90470b
@@ -27,6 +27,14 @@ acceptedLength: .word 0
 acceptedWord: .space 17                     # 17 bytes total
 .align 2
 forcePresent: .word 1
+edgeMasks: .space 48
+edgePair: .space 8
+statusText: .word 0
+liveConsole: .word 1
+keyMode: .word 0
+keyHead: .word 0
+keyTail: .word 0
+keyQueue: .space 64
 screenTitle: .word titleText
 par: .word 2
 fontScale: .word 2
@@ -37,7 +45,13 @@ lineDashed: .word 0           # 0 solid, 1 dashed, 4 on / 4 off
 titleText: .asciiz "ENTER A WORD"
 parText: .asciiz "TRY TO SOLVE IN"
 parSuffix: .asciiz "WORDS"
-command1: .asciiz "RR RESTART    XX DELETE    EE ENTER"
+goalHelp: .asciiz "USE ALL 12 LETTERS - SWITCH SIDES"
+guiHelpLine: .asciiz "TYPE LETTERS   ENTER SUBMIT   - DELETE"
+guiCommands: .asciiz "/RR RESTART    /HELP    /KEYS KEYBOARD"
+consoleHelpLine: .asciiz "LETTER THEN RETURN   /KEYS FOR LIVE INPUT"
+liveHelpLine: .asciiz "TYPE LETTERS   ENTER SUBMIT"
+liveCommands: .asciiz "BACKSPACE DELETE    ESC FOR COMMANDS"
+command1: .asciiz "XX DELETE   EE SUBMIT   RR RESTART"
 command2: .asciiz "W TOP   A LEFT   S BOTTOM   D RIGHT"
 command3: .asciiz "J FIRST       K MIDDLE      L LAST"
 command4: .asciiz "SELECT SIDE THEN POSITION OR TYPE A WORD"
@@ -82,7 +96,7 @@ fontData:
 
 .byte 0,0,0,0,0,0,0 # ASCII 46
 
-.byte 0,0,0,0,0,0,0 # ASCII 47
+.byte 1,1,2,4,8,16,16 # ASCII 47
 
 .byte 14,17,19,21,25,17,14 # ASCII 48
 
@@ -190,10 +204,37 @@ pixelDone:
     nop
 
 # clearScreen(a0=RGB). Writes every word after display connection.
+# MARS has a one-byte keyboard receiver. Drain it between scanlines during
+# expensive frame passes so ordinary typing survives a bitmap refresh.
+.macro captureKey
+    lw $t6,keyMode
+    beqz $t6,captureDone
+    nop
+    lui $t7,0xffff
+    lw $t6,0($t7)
+    andi $t6,$t6,1
+    beqz $t6,captureDone
+    nop
+    lw $t8,keyTail
+    addiu $t9,$t8,1
+    andi $t9,$t9,63
+    lw $t6,keyHead
+    beq $t9,$t6,captureDone
+    nop
+    lbu $t6,4($t7)
+    sb $t6,keyQueue($t8)
+    sw $t9,keyTail
+captureDone:
+.end_macro
 clearScreen:
     la $t0,backBuffer
     li $t1,262144
 clearLoop:
+    andi $t6,$t1,511
+    bnez $t6,clearLoopWork
+    nop
+    captureKey
+clearLoopWork:
     sw $a0,0($t0)
     addiu $t0,$t0,4
     addiu $t1,$t1,-1
@@ -364,11 +405,13 @@ circleCol:
     addu $t0,$t0,$t1
     bgt $t0,$s6,circleSkip
     nop
-    blt $t0,$s7,circleSkip
+    move $a2,$s3
+    bge $t0,$s7,circlePixel
     nop
+    lw $a2,drawColor
+circlePixel:
     addu $a0,$s0,$s5
     addu $a1,$s1,$s4
-    move $a2,$s3
     jal putPixel
     nop
 circleSkip:
@@ -509,6 +552,19 @@ lw $s0,0($sp)
     jr $ra
     nop
 
+# Center footer text rendered at scale 2 (12 pixels per character).
+centeredText:
+    move $t0,$a0
+    li $a1,256
+centerScan:
+    lbu $t1,0($t0)
+    beqz $t1,drawString
+    nop
+    addiu $a1,$a1,-6
+    addiu $t0,$t0,1
+    b centerScan
+    nop
+
 drawPath:
     addiu $sp,$sp,-40
     sw $ra,36($sp)
@@ -524,8 +580,12 @@ drawPath:
 # a0=word indices pointer,a1=count,a2=dashed flag.
     move $s0,$a0
     move $s1,$a1
-    sw $a2,lineDashed
-    li $t0,BLUE
+    sw $zero,lineDashed
+    li $t0,0xb53d42
+    beqz $a2,pathColorSet
+    nop
+    li $t0,0x8645ae
+pathColorSet:
     sw $t0,drawColor
     li $s2,1
     ble $s1,1,pathDone
@@ -591,44 +651,31 @@ jal clearScreen
 nop
 jal drawHarbor
 nop
-li $t0,2
+li $t0,3
 sw $t0,fontScale
 lw $a0,screenTitle
-li $a1,184
-li $a2,12
+li $a1,143
+li $a2,9
 li $a3,BLACK
-jal drawString
-nop
-la $a0,parText
-li $a1,118
-li $a2,34
-li $a3,VIOLET
-jal drawString
-nop
-lw $t0,par
-li $t1,10
-bltu $t0,$t1,renderParDigit
-nop
-li $t0,9
-renderParDigit:
-addiu $a0,$t0,48
-li $a1,310
-li $a2,34
-li $a3,VIOLET
-jal drawChar
-nop
-la $a0,parSuffix
-li $a1,334
-li $a2,34
-li $a3,VIOLET
 jal drawString
 nop
 la $a0,currentWord
-li $a1,166
-li $a2,57
+li $a1,124
+li $a2,47
 li $a3,BLACK
 jal drawString
 nop
+lw $t0,currentLength
+mul $a0,$t0,18
+addiu $a0,$a0,124
+li $a1,47
+li $a2,9
+li $a3,21
+sw $zero,drawColor
+jal fillRect
+nop
+li $t0,2
+sw $t0,fontScale
 li $a0,128
 li $a1,76
 li $a2,256
@@ -669,6 +716,31 @@ li $t0,CHARCOAL
 sw $t0,drawColor
 jal fillRect
 nop
+# Draw each committed edge. Masks bound history storage to twelve words.
+li $s5,0
+historyRow:
+sll $t0,$s5,2
+lw $s6,edgeMasks($t0)
+li $s7,0
+historyBit:
+andi $t0,$s6,1
+beqz $t0,historyNext
+nop
+la $a0,edgePair
+sw $s5,0($a0)
+sw $s7,4($a0)
+li $a1,2
+li $a2,0
+jal drawPath
+nop
+historyNext:
+srl $s6,$s6,1
+addiu $s7,$s7,1
+bnez $s6,historyBit
+nop
+addiu $s5,$s5,1
+blt $s5,12,historyRow
+nop
 la $a0,acceptedPath
 lw $a1,acceptedLength
 li $a2,0
@@ -692,55 +764,35 @@ la $t0,letterY
 addu $t0,$t0,$s1
 lw $s3,0($t0)
 # Used or currently selected letter: blue circle, black letter.
-lw $t0,usedLetters
-srlv $t0,$t0,$s0
-andi $s4,$t0,1
-la $t0,currentPath
-lw $t1,currentLength
-li $t2,0
-renderSelectedLoop:
-bge $t2,$t1,renderSelectedDone
+li $s4,0
+lw $t0,currentLength
+beqz $t0,renderSelectedDone
 nop
-bge $t2,15,renderSelectedDone
+addiu $t0,$t0,-1
+sll $t0,$t0,2
+lw $t1,currentPath($t0)
+seq $s4,$t1,$s0
+lw $t0,acceptedLength
+beqz $t0,renderSelectedDone
 nop
-lw $t3,0($t0)
-bne $t3,$s0,renderSelectedNext
+addiu $t0,$t0,-1
+sll $t0,$t0,2
+lw $t1,acceptedPath($t0)
+bne $t1,$s0,renderSelectedDone
 nop
 li $s4,1
-renderSelectedNext:
-addiu $t0,$t0,4
-addiu $t2,$t2,1
-b renderSelectedLoop
-nop
 renderSelectedDone:
-addiu $a0,$s2,-15
-addiu $a1,$s3,-15
-li $a2,31
-li $a3,31
-li $t0,AZURE
-sw $t0,drawColor
-jal fillRect
-nop
-move $a0,$s2
-move $a1,$s3
-li $a2,14
-li $a3,CHARCOAL
+li $t0,0xe6f5fa
 beqz $s4,renderCircle
 nop
-li $a3,BLUE
+li $t0,0x40adc3
 renderCircle:
-jal drawCircle
-nop
-# A filled tile inside the ring makes used/draft letters readable without color.
-beqz $s4,renderGlyph
-nop
-addiu $a0,$s2,-8
-addiu $a1,$s3,-8
-li $a2,17
-li $a3,17
-li $t0,BLUE
 sw $t0,drawColor
-jal fillRect
+move $a0,$s2
+move $a1,$s3
+li $a2,15
+li $a3,CHARCOAL
+jal drawCircle
 nop
 renderGlyph:
 la $t0,boardLetters
@@ -749,16 +801,13 @@ lbu $a0,0($t0)
 addiu $a1,$s2,-5
 addiu $a2,$s3,-7
 li $a3,CHARCOAL
-beqz $s4,renderLetter
-nop
-li $a3,WHITE
 renderLetter:
 jal drawChar
 nop
 addiu $s0,$s0,1
 blt $s0,12,renderLetters
 nop
-li $t0,1
+li $t0,2
 sw $t0,fontScale
 la $a0,wordLabel
 li $a1,110
@@ -767,83 +816,71 @@ li $a3,BLACK
 jal drawString
 nop
 la $s0,acceptedWord
-li $s1,178
+li $s1,238
 renderHistory:
 lbu $a0,0($s0)
 beqz $a0,renderHistoryDone
 nop
 move $a1,$s1
 li $a2,393
-li $a3,ORANGE
+li $a3,BLACK
 lbu $t0,1($s0)
 bnez $t0,renderHistoryChar
 nop
-li $a3,CONNECT_ORANGE
+li $a3,BLACK
 renderHistoryChar:
 jal drawChar
 nop
 addiu $s0,$s0,1
-addiu $s1,$s1,6
+addiu $s1,$s1,12
 b renderHistory
 nop
 renderHistoryDone:
-li $a0,44
-li $a1,418
-li $a2,424
-li $a3,2
-li $t0,WHITE
-sw $t0,drawColor
-jal fillRect
+li $t0,2
+sw $t0,fontScale
+la $a0,goalHelp
+li $a2,452
+li $a3,BLACK
+jal centeredText
 nop
-li $a0,44
-li $a1,504
-li $a2,424
-li $a3,2
-li $t0,WHITE
-sw $t0,drawColor
-jal fillRect
+la $a0,consoleHelpLine
+lw $t0,liveConsole
+beqz $t0,helpCheckKeys
 nop
-li $a0,44
-li $a1,418
-li $a2,2
-li $a3,88
-li $t0,WHITE
-sw $t0,drawColor
-jal fillRect
+la $a0,guiHelpLine
+helpCheckKeys:
+lw $t0,keyMode
+beqz $t0,drawModeHelp
 nop
-li $a0,466
-li $a1,418
-li $a2,2
-li $a3,88
-li $t0,WHITE
-sw $t0,drawColor
-jal fillRect
+la $a0,liveHelpLine
+drawModeHelp:
+li $a2,470
+li $a3,BLACK
+jal centeredText
 nop
 la $a0,command1
-li $a1,58
-li $a2,432
-li $a3,GREEN
-jal drawString
+lw $t0,liveConsole
+beqz $t0,commandCheckKeys
 nop
-la $a0,command2
-li $a1,58
-li $a2,450
-li $a3,GREEN
-jal drawString
+la $a0,guiCommands
+commandCheckKeys:
+lw $t0,keyMode
+beqz $t0,drawCommandHelp
 nop
-la $a0,command3
-li $a1,58
-li $a2,468
-li $a3,GREEN
-jal drawString
+la $a0,liveCommands
+drawCommandHelp:
+li $a2,488
+li $a3,BLACK
+jal centeredText
 nop
-la $a0,command4
-li $a1,58
-li $a2,486
-li $a3,GREEN
-jal drawString
+lw $a0,statusText
+beqz $a0,renderFooterDone
 nop
-
+li $a2,431
+li $a3,0xb53d42
+jal centeredText
+nop
+renderFooterDone:
 lw $s0,0($sp)
     lw $s1,4($sp)
     lw $s2,8($sp)
@@ -1026,6 +1063,11 @@ presentFrame:
     lw $t5,forcePresent
     sw $zero,forcePresent
 presentPixel:
+    andi $t6,$t2,511
+    bnez $t6,presentPixelWork
+    nop
+    captureKey
+presentPixelWork:
     lw $t3,0($t0)
     lw $t4,0($t1)
     bnez $t5,presentWrite

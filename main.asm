@@ -33,6 +33,12 @@ main:
     sw $t0,witness
     la $t0,openingSecond
     sw $t0,witness+4
+    # The connected MARS keyboard tool sets transmitter-ready at attach time.
+    lui $t0,0xffff
+    lw $t1,8($t0)
+    andi $t1,$t1,1
+    beqz $t1,restartRound
+    sw $t1,keyMode
     b restartRound
 
 newRound:
@@ -46,6 +52,12 @@ newRound:
 restartRound:
     la $t0,titleText
     sw $t0,screenTitle
+    li $t0,44
+resetHistory:
+    sw $zero,edgeMasks($t0)
+    addiu $t0,$t0,-4
+    bgez $t0,resetHistory
+    sw $zero,statusText
     sw $zero,usedLetters
     sw $zero,wordCount
     sw $zero,connector
@@ -58,16 +70,37 @@ restartRound:
     jal showBoard
     jal redraw
 readTurn:
+    move $s3,$zero
     lw $t0,keyMode
     bnez $t0,readKeys
     la $a0,prompt
     jal puts
+    la $a0,currentWord
+    jal puts
+    lw $t0,liveConsole
+    beqz $t0,readConsoleLine
+    # A one-character syscall 8 read returns immediately in the Run I/O pane.
+    # Leave slash commands line-buffered so their names can still be edited.
     la $a0,line
-    li $a1,128
+    li $a1,2
     li $v0,8
     syscall
+    lbu $t0,line
+    bne $t0,47,consoleInputReady
+    la $a0,line
+    addiu $a0,$a0,1
+    li $a1,127
+    b readConsoleBuffer
+readConsoleLine:
+    la $a0,line
+    li $a1,128
+readConsoleBuffer:
+    li $v0,8
+    syscall
+consoleInputReady:
     la $a0,line
     jal normalize
+    jal newline
     la $t0,line
     lb $t1,0($t0)
     beq $t1,47,slashCommand
@@ -80,45 +113,61 @@ readTurn:
     bnez $v0,restartRound
     b afterWin
 activeInput:
+    sw $zero,statusText
+    beq $t1,45,deleteOne
     la $a0,line
     jal word_length
-    beq $v0,2,pairInput
-    la $a0,line
-    b submit
-readKeys:
-    jal nextSelection
-    beq $v0,81,leaveKeys
-    sb $v0,line
-    jal nextSelection
-    beq $v0,81,leaveKeys
-    la $t2,line
-    sb $v0,1($t2)
-    sb $zero,2($t2)
-pairInput:
-    lbu $t0,line
-    la $t2,line
-    lbu $t1,1($t2)
-    bne $t0,$t1,selectSide
+    beqz $v0,submitDraft
+    la $s3,line
+    bne $v0,2,consoleLetter
+    lbu $t0,0($s3)
+    lbu $t1,1($s3)
+    bne $t0,$t1,consoleLetter
     beq $t0,82,restartRound
     beq $t0,88,deleteOne
     beq $t0,69,submitDraft
-selectSide:
-    la $t2,sideKeys
+consoleLetter:
+    lbu $t0,0($s3)
+    beqz $t0,readTurn
+    addiu $s3,$s3,1
+    b findDraftLetter
+readKeys:
+    la $a0,prompt
+    jal puts
+    la $a0,currentWord
+    jal puts
+    jal newline
+    jal nextSelection
+    sw $zero,statusText
+    beq $v0,27,leaveKeys
+    beq $v0,10,submitDraft
+    beq $v0,13,submitDraft
+    beq $v0,8,deleteOne
+    beq $v0,127,deleteOne
+    move $t0,$v0
+    b findDraftLetter
+findDraftLetter:
     li $t3,0
-sideScan:
-    lbu $t4,0($t2)
-    beqz $t4,badPair
-    beq $t4,$t0,sideFoundInput
-    addiu $t2,$t2,1
-    addiu $t3,$t3,3
-    b sideScan
-sideFoundInput:
-    addiu $t1,$t1,-74
-    bltz $t1,badPair
-    bgt $t1,2,badPair
-    addu $t3,$t3,$t1
+findDraftIndex:
+    lbu $t1,boardLetters($t3)
+    beq $t0,$t1,appendIndex
+    addiu $t3,$t3,1
+    blt $t3,12,findDraftIndex
+    b offBoard
+appendIndex:
     lw $t4,currentLength
     bge $t4,15,tooMany
+    beqz $t4,appendValid
+    addiu $t5,$t4,-1
+    sll $t5,$t5,2
+    lw $t6,currentPath($t5)
+    li $t7,3
+    divu $t6,$t7
+    mflo $t8
+    divu $t3,$t7
+    mflo $t9
+    beq $t8,$t9,sameSide
+appendValid:
     sll $t5,$t4,2
     sw $t3,currentPath($t5)
     lbu $t6,boardLetters($t3)
@@ -130,7 +179,12 @@ sideFoundInput:
     jal soundCue
     b echoDraft
 deleteOne:
+    move $s3,$zero
     lw $t0,currentLength
+    lw $t1,connector
+    beqz $t1,canDelete
+    beq $t0,1,badChain
+canDelete:
     beqz $t0,echoDraft
     addiu $t0,$t0,-1
     sw $t0,currentLength
@@ -144,11 +198,8 @@ echoDraft:
     jal puts
     jal newline
     jal redraw
+    bnez $s3,consoleLetter
     b readTurn
-badPair:
-    # Typed two-letter words get the same length check as single letters.
-    la $a0,line
-    b submit
 submitDraft:
     la $a0,currentWord
 submit:
@@ -209,6 +260,18 @@ checkAfterFlight:
     jal soundCue
     b afterWin
 acceptedCue:
+    lw $t0,connector
+    sb $t0,currentWord
+    la $t1,currentWord
+    sb $zero,1($t1)
+    lw $t0,acceptedLength
+    addiu $t0,$t0,-1
+    sll $t0,$t0,2
+    lw $t1,acceptedPath($t0)
+    sw $t1,currentPath
+    li $t0,1
+    sw $t0,currentLength
+    jal redraw
     li $a0,67
     jal soundCue
     b readTurn
@@ -225,6 +288,9 @@ sameSide:
     la $a0,sideError
     b reject
 badChain:
+    lw $t0,connector
+    la $t1,chainLetter
+    sb $t0,0($t1)
     la $a0,chainError
     b reject
 unknownWord:
@@ -235,14 +301,7 @@ reject:
     jal newline
     li $a0,43
     jal soundCue
-    lw $t0,visual
-    beqz $t0,readTurn
-    la $a0,errorTitle
-    move $a1,$s1
-    jal drawFailureBox
-    li $a0,3000
-    li $v0,32
-    syscall
+    sw $s1,statusText
     jal redraw
     b readTurn
 wonRound:

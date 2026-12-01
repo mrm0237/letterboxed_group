@@ -8,10 +8,10 @@ The player links words around four sides of three letters. Free play encourages 
 
 | Component | Implementation decision | What to demonstrate |
 |---|---|---|
-| Game loop, input and scoring | Run I/O accepts words or two-key selections. The MMIO path polls the receiver-ready bit at 0xffff0000 and reads a byte at 0xffff0004. Both paths feed the same validation and commit logic. The game checks for a win before enforcing the relay limit. | Select WJ, SK, XX. Show the edited draft. Compare an invalid word with an accepted one. |
+| Game loop, input and scoring | Graphical Run I/O requests one character per read. Slash commands use a longer read. The terminal accepts a line of selections and validates each letter. Live MMIO accepts literal letters, Enter and Backspace. The MMIO path polls the receiver-ready bit at 0xffff0000 and reads a byte at 0xffff0004. Both paths feed the same validation and commit logic. The game checks for a win before enforcing the relay limit. | Type A, L, then minus in graphical Run I/O. Show the edited draft. Compare an invalid word with an accepted one. |
 | Rule checks | A board index runs from 0 to 11. Integer division by three gives the side. A valid letter sets bit `1 << index` in `usedLetters`. A win is a mask equal to 4095. | After SNOWFLAKE, read out the unused C, I and P. Explain why a repeated letter sets the same bit. |
 | Dictionary and generation | A 26-entry table points into the sorted word file. The generator chooses linked words, requires exactly twelve distinct letters, and builds a conflict mask for every letter. Recursive backtracking puts three letters on each side without placing adjacent letters from either witness word together. The stack preserves search state. | Use /NEXT. Explain why twelve distinct letters alone would not guarantee a solvable placement. |
-| Bitmap and feedback | A 512 × 512 buffer stores one 32-bit color per pixel. Another buffer holds a completed frame. The renderer updates changed display pixels, draws indexed paths with integer line stepping, and distinguishes a draft from the accepted word. MIDI cues use syscall 31. | Show a dashed selection, a solid accepted path, an error overlay and the winning star. Enable /SOUND locally to demonstrate the tones. |
+| Bitmap and feedback | A 512 × 512 buffer stores one 32-bit color per pixel. Another buffer holds a completed frame. The renderer updates changed display pixels, draws indexed paths with integer line stepping, and distinguishes a draft from the accepted word. MIDI cues use syscall 31. | Show a purple draft, red accepted paths, a blue connector, a recoverable error and the winning star. The game starts with MIDI cues enabled. |
 
 ## Implementation challenges and fixes
 
@@ -37,16 +37,16 @@ The regression script runs real MARS 4.5 assembly. It uses independent Python lo
 | Forced generator retry exhaustion and simulated MMIO input | A deliberately unusable candidate pool selected the known solvable fallback. Writing a lowercase selection byte to the simulated receiver produced the expected uppercase command byte. |
 | Alternate entry, standalone demo, missing dictionary, bitmap and audio toggle | The alternate entry finished the opening board. The demo opened and quit. A missing word file produced a readable error. A framebuffer check found the gold star at the center after a win. The MIDI toggle executed on and off. |
 
-The supplied demo video uses actual framebuffer captures and console output from MARS. It has captions and no audio. The physical MMIO keyboard window and audible MIDI playback still need a check on the class presentation machine. The renderer shows the most recent accepted path. Rankings last for the current session.
+The supplied demo video uses actual framebuffer captures and console output from MARS. It has captions and no audio. The physical MMIO keyboard window and audible MIDI playback still need a check on the class presentation machine. Twelve edge masks preserve every accepted connection until restart. Rankings last for the current session.
 
 ## Live presentation and video plan
 
 | Time | Action | Explain |
 |---|---|---|
 | 0:00–0:35 | Show the opening board and type /HELP. | Point out the four sides, goal, chaining rule and two-word target. |
-| 0:35–1:10 | Use WJ, SK, XX. Try ACE. | Show the draft and error feedback. A and C share a side. The score stays at zero. |
-| 1:10–1:55 | Type RR, /HINT, SNOWFLAKE, ECLIPSE. | The hint gives only a first letter and length. Read the three missing letters after the first word. Show the star. |
-| 1:55–2:30 | Type /RELAY, ALE, EWE, EWE. Then RR. | Demonstrate the loss condition and deterministic restart. Contrast the third-turn win test in the report. |
+| 0:35–1:10 | Build ALE one letter at a time. Submit, try I, then W and delete W. | Show the draft and error feedback. E and I share a side. The rejected I leaves E ready for W. |
+| 1:10–1:55 | Use /RR, /HINT, then type SNOWFLAKE and press Enter. At the E prompt type CLIPSE and press Enter. | The hint gives only a first letter and length. Read the three missing letters after the first word. Show the star. |
+| 1:55–2:30 | Use /RELAY. Submit ALE, then add WE and submit twice. Use /RR to restart. | Demonstrate the loss condition and deterministic restart. Contrast the third-turn win test in the report. |
 | 2:30–3:10 | Type /NEXT and show a clue on the new board. | Explain the conflict masks, side capacities and backtracking. |
 | 3:10–4:00 | Show the test results and the contribution table. | Each person explains a design decision, an edge case, and the source of the code they discuss. |
 

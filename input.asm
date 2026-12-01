@@ -7,9 +7,8 @@ indexTable: .space 104
 dictSize: .word 0
 connector: .word 0
 finished: .word 0
-visual: .word 0
-audioOn: .word 0
-keyMode: .word 0
+visual: .word 1
+audioOn: .word 1
 best: .word 0
 budget: .word 0
 witness: .space 8
@@ -19,9 +18,9 @@ dictFile: .asciiz "validwords.txt"
 openingFirst: .asciiz "SNOWFLAKE"
 openingSecond: .asciiz "ECLIPSE"
 welcome: .asciiz "LETTER BOXED | Twelve-letter relay\nCover all 12 letters. Aim for two linked words.\n"
-roundText: .asciiz "\nNew attempt. Type a word and press Enter. /HELP lists controls.\n"
+roundText: .asciiz "\nNew attempt. Follow the controls on the board. /HELP lists Run I/O commands.\n"
 prompt: .asciiz "> "
-rules: .asciiz "Use 3-15 letters. Switch sides every letter. Start each next word with the previous ending.\nType a word, or build one with a side (W top, A left, S bottom, D right) and J/K/L for position.\nExample: WJ then Enter adds the first top letter. XX deletes one, EE submits, RR restarts.\n/BOARD status | /HINT clue | /NEXT new puzzle | /RELAY three-word challenge | /FREE unlimited\n/VIEW bitmap on/off | /SOUND audio on/off | /KEYS live MMIO input | /QUIT exit\n"
+rules: .asciiz "Graphical Run I/O: type letters, Enter submits, minus deletes. Type /RR then Enter to restart. Terminal: Return delivers a line, EE or blank submits, XX deletes, RR retries.\nAccepted paths are red. Purple is the draft. The last letter starts the next word automatically.\n/KEYS switches to live letters, Enter submits, Backspace deletes, Esc exits keyboard mode.\n/VIEW /SOUND /BOARD /HINT /NEXT /RELAY /FREE /QUIT\n"
 dictError: .asciiz "Dictionary unavailable or too large. Launch MARS from the folder containing validwords.txt.\n"
 boardHeading: .asciiz "Top / Left / Bottom / Right: "
 separator: .asciiz " | "
@@ -35,17 +34,18 @@ shortText: .asciiz "MINIMUM 3 LETTERS"
 longText: .asciiz "MAXIMUM 15 LETTERS"
 boardError: .asciiz "LETTER OFF BOARD"
 sideError: .asciiz "SWITCH SIDES"
-chainError: .asciiz "CHECK START LETTER"
+chainError: .ascii "START WITH "
+chainLetter: .asciiz "E"
 wordError: .asciiz "WORD NOT IN LIST"
 errorTitle: .asciiz "TRY AGAIN"
 winText: .asciiz "Board cleared in "
 winTail: .asciiz " word(s). Session best: "
-replayText: .asciiz "Round over. RR retries this board. /NEXT starts another. /QUIT exits.\n"
+replayText: .asciiz "Round over. /RR retries this board. /NEXT starts another. /QUIT exits.\n"
 hintText: .asciiz "Two-word route: starts with "
 hintLength: .asciiz ", length "
 hintEnd: .asciiz ".\n"
 hintRestart: .asciiz "This clue starts from a fresh board. RR retries.\n"
-keyText: .asciiz "MMIO keyboard: W/A/S/D then J/K/L, XX delete, EE submit, RR restart. Q returns to Run I/O.\n"
+keyText: .asciiz "MMIO: type letters, Enter submits, Backspace deletes, Esc returns to Run I/O.\n"
 consoleText: .asciiz "Run I/O controls active.\n"
 optionOn: .asciiz "ON\n"
 optionOff: .asciiz "OFF\n"
@@ -62,14 +62,45 @@ relayCode: .asciiz "/RELAY"
 freeCode: .asciiz "/FREE"
 viewCode: .asciiz "/VIEW"
 soundCode: .asciiz "/SOUND"
+guiRestart: .asciiz "/RR"
+guiDelete: .asciiz "/XX"
+guiEnter: .asciiz "/EE"
 keysCode: .asciiz "/KEYS"
 quitCode: .asciiz "/QUIT"
 .align 2
 commands: .word helpCode,helpCommand,boardCode,boardCommand,hintCode,hintCommand,nextCode,newRound
           .word relayCode,relayCommand,freeCode,freeCommand,viewCode,viewCommand,soundCode,soundCommand
-          .word keysCode,keysCommand,quitCode,quit,0,0
+          .word keysCode,keysCommand,quitCode,quit,guiRestart,restartRound,guiDelete,deleteCommand,guiEnter,enterCommand,0,0
 .text
 slashCommand:
+    # Optional positional selection: /WJ is top first. Prefixing the pair
+    # leaves AL and other two-letter drafts available for literal typing.
+    la $t3,line
+    lbu $t0,1($t3)
+    lbu $t1,2($t3)
+    beqz $t1,commandLookup
+    lbu $t2,3($t3)
+    bnez $t2,commandLookup
+    lw $t2,finished
+    bnez $t2,commandLookup
+selectSide:
+    la $t2,sideKeys
+    li $t3,0
+sideScan:
+    lbu $t4,0($t2)
+    beqz $t4,commandLookup
+    beq $t4,$t0,sideFoundInput
+    addiu $t2,$t2,1
+    addiu $t3,$t3,3
+    b sideScan
+sideFoundInput:
+    addiu $t1,$t1,-74
+    bltz $t1,commandLookup
+    bgt $t1,2,commandLookup
+    addu $t3,$t3,$t1
+    sw $zero,statusText
+    b appendIndex
+commandLookup:
     la $s2,commands
 commandScan:
     lw $a1,0($s2)
@@ -82,6 +113,16 @@ commandScan:
 dispatch:
     lw $t0,4($s2)
     jr $t0
+deleteCommand:
+    lw $t0,finished
+    bnez $t0,afterWin
+    sw $zero,statusText
+    b deleteOne
+enterCommand:
+    lw $t0,finished
+    bnez $t0,afterWin
+    sw $zero,statusText
+    b submitDraft
 unknownCommand:
     la $a0,badCommand
     jal puts
@@ -166,27 +207,40 @@ soundCommand:
     jal soundCue
     b readTurn
 keysCommand:
+    sw $zero,keyHead
+    sw $zero,keyTail
     lw $t0,finished
     bnez $t0,afterWin
     li $t0,1
     sw $t0,keyMode
+    jal redraw
     la $a0,keyText
     jal puts
     b readTurn
 leaveKeys:
     sw $zero,keyMode
+    jal redraw
     la $a0,consoleText
     jal puts
     b readTurn
 # Receiver control bit zero signals a ready byte. Reading data acknowledges it.
 nextSelection:
+    lw $t2,keyHead
+    lw $t3,keyTail
+    beq $t2,$t3,keyHardware
+    lbu $v0,keyQueue($t2)
+    addiu $t2,$t2,1
+    andi $t2,$t2,63
+    sw $t2,keyHead
+    b decodeKey
+keyHardware:
     lui $t0,0xffff
 keyWait:
     lw $t1,0($t0)
     andi $t1,$t1,1
     beqz $t1,keyWait
     lbu $v0,4($t0)
-    ble $v0,32,keyWait
+decodeKey:
     blt $v0,97,keyReady
     bgt $v0,122,keyReady
     addiu $v0,$v0,-32
@@ -208,6 +262,16 @@ rememberIndex:
 rememberFound:
     sll $t3,$t0,2
     sw $t2,acceptedPath($t3)
+    beqz $t0,rememberConnector
+    addiu $t4,$t3,-4
+    lw $t4,acceptedPath($t4)
+    sll $t4,$t4,2
+    lw $t5,edgeMasks($t4)
+    li $t6,1
+    sllv $t6,$t6,$t2
+    or $t5,$t5,$t6
+    sw $t5,edgeMasks($t4)
+rememberConnector:
     sw $t1,connector
     addiu $t0,$t0,1
     addiu $a0,$a0,1

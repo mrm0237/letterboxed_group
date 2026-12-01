@@ -2,39 +2,28 @@
 
 Cover all twelve letters by chaining dictionary words. Each word has 3–15 letters. Consecutive letters must come from different sides, and each new word starts with the previous word’s last letter. A letter can appear again after crossing to another side. Aim for two accepted words.
 
-## Bonus edition
+## Open the graphical game on a Mac
 
-For the new Cloud Harbor artwork and flight animation in MARS, enable `/VIEW` and submit a valid word. Enable `/SOUND` to hear selection, deletion, rejection, acceptance, win and loss cues. Native PlayStation and DOS builds, controls, assembly instructions and emulator test results are in [the bonus guide](bonus/README.md).
-
-## Start on a Mac
-
-1. Extract the entire ZIP. Keep the assembly files and `validwords.txt` together.
-2. Place your official [MARS 4.5 JAR](https://github.com/dpetersanderson/MARS/releases) next to `Play.command` or in Downloads. Java must be installed.
-3. Double-click `Play.command` for console play. If opening it from Terminal, enter the extracted project directory and run `sh Play.command`. Type a word when you see `>` and press Enter.
-
-For the MARS graphical interface, run `sh Play.command --gui` from the project directory. Select **File → Open → main.asm**. Under **Settings**, turn off **Assemble all files in directory** and **Delayed branching**. Leave pseudo-instructions enabled and memory configuration on **Default**. Choose **Run → Assemble**, then **Run → Go**. Use the **Run I/O** panel for commands.
-
-On Windows or Linux, open a terminal in the project directory and use `java -jar "/path/to/Mars4_5.jar" nc ae1 se2 main.asm` with your JAR location. Launching from this directory lets syscall 13 find the dictionary. `letterboxed.asm` is an alternative entry point. `graphics.asm` runs the standalone visual demo.
-
-## See the live board
-
-Open **Tools → Bitmap Display**. Choose **1 × 1** unit size, **512 × 512** display size, and **0x10010000 (static data)** as the base. Click **Connect to MIPS**, then type `/VIEW` in Run I/O. A dashed path shows the draft, a solid path shows the last accepted word, and filled letters show committed or currently selected letters. The console lists the unused letters. If you reconnect a blank display, toggle the view off and on to force a fresh frame.
+1. Extract the ZIP. Put your MARS 4.5 JAR beside `Play.command` or in Downloads. Open `Play.command` from the extracted folder. You can also open Terminal in that folder and run `sh Play.command`.
+2. In MARS, open **File → Open → main.asm**. Use the default memory configuration, enable pseudo-instructions, and turn off **Assemble all files in directory**, **Delayed branching**, and **Popup dialog for input syscalls**. Set the run speed to its maximum and choose **Run → Assemble**.
+3. Open **Tools → Bitmap Display**. Set both unit dimensions to **1**, both display dimensions to **512**, and the base to **0x10010000 (static data)**. Click **Connect to MIPS**, then **Run → Go** in the main window. The game draws the board automatically and enables its MIDI sound effects at startup.
+4. Click in the **Run I/O** pane. When the prompt appears, type **A**, **L**, then **E**, watching each selection. Press **Enter once** to submit. The airship flies, the path turns red, and the next prompt already contains **E**. Try **I** to see a same-side rejection, then **W** to draw a new purple segment.
 
 ## Controls
 
-Commands and words accept either case. In Run I/O, press Enter after each line.
+| Action | Graphical Run I/O | Connected Keyboard and Display MMIO Simulator |
+|---|---|---|
+| Add a letter | Type its letter at the draft prompt | Type its letter in the lower keyboard pane |
+| Submit the draft | Enter | Enter |
+| Delete one letter | Minus key | Backspace |
+| Restart the same board | Type `/RR` and press Enter | Escape, then `/RR` in Run I/O |
+| Show all commands | Type `/HELP` and press Enter | Escape, then `/HELP` in Run I/O |
 
-| Input | Action |
-|---|---|
-| A whole word | Submit it immediately. A valid word clears the current draft. |
-| W/A/S/D followed by J/K/L | Choose top/left/bottom/right, then position 1/2/3. Type the pair together. WJ selects the first top letter. |
-| XX / EE | Delete one draft letter / submit the draft. |
-| RR / /NEXT | Retry the same board / start a generated board. |
-| /BOARD / /HINT | Show score, unused letters and connector / request a starting letter and length from a known solution. |
-| /RELAY / /FREE | Restart the board with a three-word limit / unlimited accepted words. Rejected words cost no turns. |
-| /VIEW / /SOUND | Toggle bitmap rendering / MIDI feedback. Both start off. |
-| /KEYS | Switch to the connected MARS Keyboard and Display MMIO Simulator. Type the two-key selections in its keyboard pane without Enter. Press Q there to return to Run I/O. |
-| /HELP / /QUIT | Show instructions / exit. |
+The bitmap shows instructions for the active input mode. To start with the MMIO keyboard, connect it to MIPS after assembly and before **Go**. If you connect it later, enter `/KEYS` in Run I/O. Both input methods update the same draft. Run I/O shows the draft while the MMIO keyboard is active. The `/VIEW` and `/SOUND` commands toggle features that start enabled. If you connect the Bitmap Display after the game starts, toggle `/VIEW` twice to repaint it.
+
+**Terminal play.** Run `sh Play.command --console` on Mac, or launch `java -jar "/path/to/Mars4_5.jar" nc ae1 se2 console.asm` from the project directory. In this mode Return delivers the typed line. Each letter is checked in order. Use a blank line or `EE` to submit, `XX` to delete, and `RR` to restart. An illegal letter stops processing the line and preserves the legal prefix. In either Run I/O mode you can still select by position with a slash-prefixed pair, such as `/WJ` for the first top letter. W/A/S/D choose top/left/bottom/right and J/K/L choose first/middle/last.
+
+**Errors and scoring.** An off-board letter, a move on the same side (including an immediate repeat), or a sixteenth letter is rejected before it can change the path. Submitting fewer than three letters or a word missing from the dictionary leaves the draft available to edit. The carried first letter is locked. Only an accepted submission updates the red path, last word, score, and letter coverage.
 
 The first board is repeatable for teaching. Every generated board has a stored two-word route. After a win, the star scales with words used and the console shows the session’s best word count. After a relay loss or win, use RR or /NEXT.
 
@@ -42,3 +31,5 @@ The first board is repeatable for teaching. Every generated board has a stored t
 
 - [Implementation report and presentation guide](REPORT.md)
 - [Regression tests](tests/regression.py). Run `MARS_JAR=/absolute/path/to/Mars4_5.jar python3 tests/regression.py` from the project folder. `MARS_CLASSES` can instead point to the official MARS repository containing its compiled classes.
+
+The included PlayStation and DOS editions have their own controls and build instructions in [the bonus guide](bonus/README.md).

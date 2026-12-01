@@ -15,5 +15,5 @@ if [ ! -f "$jar" ]; then
     echo "Place your MARS 4.5 JAR beside Play.command, or set MARS_JAR to its absolute path."
     exit 1
 fi
-if [ "${1:-}" = "--gui" ]; then exec java -jar "$jar"; fi
-exec java -jar "$jar" nc ae1 se2 main.asm
+if [ "${1:-}" != "--console" ]; then exec java -jar "$jar"; fi
+exec java -jar "$jar" nc ae1 se2 console.asm

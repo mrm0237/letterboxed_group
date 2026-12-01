@@ -3,12 +3,7 @@
 .data
 .align 2
 skyObjects:
-    .word sky_cloud,12,83,3, sky_cloud,406,94,3
-    .word sky_cloud,43,292,2, sky_cloud,448,268,2
-    .word sky_island,48,369,3, sky_island,420,369,3
-    .word sky_beacon,56,333,3, sky_beacon,430,332,3
-    .word sky_spark,26,137,2, sky_spark,463,181,2
-    .word sky_ship,28,201,3, 0
+    .word sky_ship,401,100,3, 0
 skyLabel: .asciiz "CLOUD HARBOR"
 .text
 # a0=sprite (w,h,index bytes), a1=x, a2=y, a3=integer scale.
@@ -79,16 +74,6 @@ harborObject:
     b harborObject
     nop
 harborLabel:
-    lw $s1,fontScale
-    li $t0,1
-    sw $t0,fontScale
-    la $a0,skyLabel
-    li $a1,18
-    li $a2,23
-    li $a3,BLUE
-    jal drawString
-    nop
-    sw $s1,fontScale
     lw $ra,0($sp)
     lw $s0,4($sp)
     lw $s1,8($sp)
@@ -110,22 +95,22 @@ flightFrame:
     nop
     li $t0,AZURE
     sw $t0,drawColor
-    li $a0,26
-    li $a1,185
+    li $a0,398
+    li $a1,81
     li $a2,78
     li $a3,62
     jal fillRect
     nop
     la $a0,sky_ship
-    addiu $a1,$s1,28
-    li $a2,201
+    addiu $a1,$s1,401
+    li $a2,100
     subu $a2,$a2,$s1
     li $a3,3
     jal skySprite
     nop
     la $t0,backBuffer
     la $t1,imageBuffer
-    li $t2,378984             # (185*512 + 26) * 4
+    li $t2,167480             # (81*512 + 398) * 4
     addu $t0,$t0,$t2
     addu $t1,$t1,$t2
     li $t2,62
