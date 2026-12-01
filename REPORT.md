@@ -15,9 +15,9 @@ The player links words around four sides of three letters. Free play encourages 
 
 ## Implementation challenges and fixes
 
-**A single playable entry.** The starting branch included a reference to missing `project.asm`, a console game and a graphics demo with sample state. The playable entry includes the real dictionary, game logic, renderer and input modules. The demo uses the same renderer with separate sample data.
+**A single playable entry.** The starting branch included a reference to missing `project.asm`, a console game and a graphics demo with sample state. main.asm now contains the shared game loop for the fixed opening and generated boards. /NEXT calls newRound. console.asm starts the same loop with line-oriented input. The playable entry includes the real dictionary, game logic, renderer and input modules. The demo uses the same renderer with separate sample data.
 
-**Moving from a drawn example to a live game.** The board generator writes the 12 bytes the graphics routine reads. Once a word passes every check, the game reconstructs its indices and records its ending letter. Failed attempts preserve the accepted path, count and coverage. Runtime buffers for the last word and draft each have space for the maximum legal word and its terminator.
+**Moving from a drawn example to a live game.** The board generator writes the 12 bytes the graphics routine reads. Once a word passes every check, the game reconstructs its indices and records its ending letter. Failed attempts preserve the accepted path, count and coverage. Minus or Backspace at the carried connector reports START WITH followed by the required letter. Clearing the draft keeps this connector. Runtime buffers for the last word and draft each have space for the maximum legal word and its terminator.
 
 **Rendering and file I/O compete for memory.** The bitmap starts at MARS’s static display base. Two complete frames consume 2 MiB. A 1,500,001-byte dictionary buffer accommodates the supplied 1,327,368-byte file and terminator. The loader checks length and reports a missing or oversized file. Launching from the project directory makes its relative filename work.
 
@@ -25,19 +25,15 @@ The player links words around four sides of three letters. Free play encourages 
 
 ## Tests and evidence
 
-The regression script runs real MARS 4.5 assembly. It uses independent Python logic only as a test oracle for generated boards. No Python is needed to play.
+Verification used MARS 4.5 against a clean copy of the revised sources. The test harness was run externally. It exercised the following paths.
 
-| Test | Observed result |
-|---|---|
-| Empty and two-letter entries, 15 and 16 characters, off-board letters, neighboring letters from the same side, a broken connector and an absent word | Appropriate validation messages. A legal-length nonword reaches dictionary validation. Rejected entries preserve progress. |
-| Lowercase input, repeated delete, draft selection, delete and resubmit, the 16th selection, and restart | Case normalizes. An empty delete is safe. ALE can be assembled and accepted. Overflow is rejected. RR restores the opening state. |
-| SNOWFLAKE → ECLIPSE | Nine letters used after the first word. The second clears the board. An extra word after the win is ignored. |
-| Relay on last turn | SNOWFLAKE → EWE → ECLIPSE wins on turn three. ALE → EWE → EWE loses on turn three. Further input cannot score until a new attempt. |
-| Three freshly generated boards in one session | An independent solver checked all four side groups and found two linked words for each. The running game accepted each solution. |
-| Forced generator retry exhaustion and simulated MMIO input | A deliberately unusable candidate pool selected the known solvable fallback. Writing a lowercase selection byte to the simulated receiver produced the expected uppercase command byte. |
-| Alternate entry, standalone demo, missing dictionary, bitmap and audio toggle | The alternate entry finished the opening board. The demo opened and quit. A missing word file produced a readable error. A framebuffer check found the gold star at the center after a win. The MIDI toggle executed on and off. |
+- Draft input and editing, explicit submission, dictionary rejection, and recovery after an illegal move.
+- A two-word opening win, relay loss, and a win on the final permitted turn.
+- Three generated boards solved by an independent solver and played through the running game.
+- Graphical-entry input dispatch, the standalone graphics demo, the missing-dictionary error, and a framebuffer check for the winning star.
+- Simulated MMIO input, the board generator fallback, and queued keyboard editing.
 
-The supplied demo video uses actual framebuffer captures and console output from MARS. It has captions and no audio. The physical MMIO keyboard window and audible MIDI playback still need a check on the class presentation machine. Twelve edge masks preserve every accepted connection until restart. Rankings last for the current session.
+For the presentation, test the physical keyboard window and audible MIDI playback on the demonstration machine. Graphics and audio start enabled.
 
 ## Live presentation and video plan
 
@@ -66,6 +62,6 @@ The original repository README assigned the roles below. Each member should veri
 **Sources.** Game concept and base rules come from [The New York Times Letter Boxed](https://www.nytimes.com/puzzles/letter-boxed). The starting assembly and word file came from the [team repository at e0f3e64](https://github.com/mrm0237/letterboxed_group/tree/e0f3e648c042a08c0d5d2afc0a97bbc5c0afaa79). The repository does not document the upstream origin of the word list. The teammate who imported it should add that citation if known. The simulator, system calls and device tools come from [MARS 4.5](https://github.com/dpetersanderson/MARS).
 
 
-## Bonus implementation and evidence
+## Bonus platforms
 
-The bonus edition adds the Cloud Harbor sprite scene and a short flight animation to MARS. Accepted words, errors, selections, deletions, wins and losses have distinct audio cues. The PS1 and DOS ports share three solvable arenas, a graphical cursor, editing, word validation, a three-turn relay and replay. Each platform uses its own video, input and audio hardware interface. The original MARS build retains generated boards. See [the bonus guide](bonus/README.md) for design details, build commands, the distinction between handwritten assembly and compiled C, and twelve verified emulator checkpoints per port. The bonus demonstration video includes gameplay and captured emulator sound.
+The separately distributed Letter-Boxed-Final.zip includes the native PS1 and DOS builds and their assembly instructions under bonus/. Those builds have their own controls and verification records. The game entry and tests described above apply to the MARS version in this repository.
