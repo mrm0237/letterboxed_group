@@ -16,14 +16,15 @@ Cover all twelve letters by chaining dictionary words. Each word has 3–15 lett
 | Add a letter | Type its letter at the draft prompt | Type its letter in the lower keyboard pane |
 | Submit the draft | Enter | Enter |
 | Delete one letter | Minus key | Backspace |
-| Restart the same board | Type `/RR` and press Enter | Escape, then `/RR` in Run I/O |
+| Clear the draft word | Press **1** | Press **1** |
+| Restart the same board | Press **0** (zero), or type `/RR` and press Enter | Escape, then `/RR` in Run I/O |
 | Show all commands | Type `/HELP` and press Enter | Escape, then `/HELP` in Run I/O |
 
 The bitmap shows instructions for the active input mode. To start with the MMIO keyboard, connect it to MIPS after assembly and before **Go**. If you connect it later, enter `/KEYS` in Run I/O. Both input methods update the same draft. Run I/O shows the draft while the MMIO keyboard is active. The `/VIEW` and `/SOUND` commands toggle features that start enabled. If you connect the Bitmap Display after the game starts, toggle `/VIEW` twice to repaint it.
 
 **Terminal play.** Run `sh Play.command --console` on Mac, or launch `java -jar "/path/to/Mars4_5.jar" nc ae1 se2 console.asm` from the project directory. In this mode Return delivers the typed line. Each letter is checked in order. Use a blank line or `EE` to submit, `XX` to delete, and `RR` to restart. An illegal letter stops processing the line and preserves the legal prefix. In either Run I/O mode you can still select by position with a slash-prefixed pair, such as `/WJ` for the first top letter. W/A/S/D choose top/left/bottom/right and J/K/L choose first/middle/last.
 
-**Errors and scoring.** An off-board letter, a move on the same side (including an immediate repeat), or a sixteenth letter is rejected before it can change the path. Submitting fewer than three letters or a word missing from the dictionary leaves the draft available to edit. The carried first letter is locked. Only an accepted submission updates the red path, last word, score, and letter coverage.
+**Errors and scoring.** An off-board letter, a move on the same side (including an immediate repeat), or a sixteenth letter is rejected before it can change the path. Submitting fewer than three letters or a word missing from the dictionary leaves the draft available to edit. Clearing a draft removes its purple path and keeps any required starting letter. Accepted words and red paths stay on the board. The carried first letter is locked. Only an accepted submission updates the red path, last word, score, and letter coverage.
 
 The first board is repeatable for teaching. Every generated board has a stored two-word route. After a win, the star scales with words used and the console shows the session’s best word count. After a relay loss or win, use RR or /NEXT.
 

@@ -46,12 +46,15 @@ titleText: .asciiz "ENTER A WORD"
 parText: .asciiz "TRY TO SOLVE IN"
 parSuffix: .asciiz "WORDS"
 goalHelp: .asciiz "USE ALL 12 LETTERS - SWITCH SIDES"
-guiHelpLine: .asciiz "TYPE LETTERS   ENTER SUBMIT   - DELETE"
-guiCommands: .asciiz "/RR RESTART    /HELP    /KEYS KEYBOARD"
-consoleHelpLine: .asciiz "LETTER THEN RETURN   /KEYS FOR LIVE INPUT"
-liveHelpLine: .asciiz "TYPE LETTERS   ENTER SUBMIT"
-liveCommands: .asciiz "BACKSPACE DELETE    ESC FOR COMMANDS"
-command1: .asciiz "XX DELETE   EE SUBMIT   RR RESTART"
+guiSubmit: .asciiz "ENTER: SUBMIT"
+guiDeleteLabel: .asciiz "MINUS: UNDO LETTER"
+clearLabel: .asciiz "1: CLEAR WORD"
+restartLabel: .asciiz "0: RESTART"
+mmioDelete: .asciiz "BACKSPACE: UNDO"
+mmioExit: .asciiz "ESC: COMMANDS"
+terminalSubmit: .asciiz "EE: SUBMIT"
+terminalDelete: .asciiz "XX: UNDO LETTER"
+terminalRestart: .asciiz "RR: RESTART"
 command2: .asciiz "W TOP   A LEFT   S BOTTOM   D RIGHT"
 command3: .asciiz "J FIRST       K MIDDLE      L LAST"
 command4: .asciiz "SELECT SIDE THEN POSITION OR TYPE A WORD"
@@ -838,47 +841,66 @@ nop
 renderHistoryDone:
 li $t0,2
 sw $t0,fontScale
-la $a0,goalHelp
-li $a2,452
-li $a3,BLACK
-jal centeredText
-nop
-la $a0,consoleHelpLine
-lw $t0,liveConsole
-beqz $t0,helpCheckKeys
-nop
-la $a0,guiHelpLine
-helpCheckKeys:
-lw $t0,keyMode
-beqz $t0,drawModeHelp
-nop
-la $a0,liveHelpLine
-drawModeHelp:
-li $a2,470
-li $a3,BLACK
-jal centeredText
-nop
-la $a0,command1
-lw $t0,liveConsole
-beqz $t0,commandCheckKeys
-nop
-la $a0,guiCommands
-commandCheckKeys:
-lw $t0,keyMode
-beqz $t0,drawCommandHelp
-nop
-la $a0,liveCommands
-drawCommandHelp:
-li $a2,488
-li $a3,BLACK
-jal centeredText
-nop
 lw $a0,statusText
-beqz $a0,renderFooterDone
+li $a3,0xa32e35
+bnez $a0,drawFooterHint
 nop
-li $a2,431
-li $a3,0xb53d42
+la $a0,goalHelp
+li $a3,CHARCOAL
+drawFooterHint:
+li $a2,421
 jal centeredText
+nop
+# Two fixed columns keep each key beside its action in all three modes.
+li $t0,0xeaf6fd
+sw $t0,drawColor
+li $a0,18
+li $a1,443
+li $a2,476
+li $a3,63
+jal fillRect
+nop
+la $s0,guiSubmit
+la $s1,guiDeleteLabel
+la $s2,restartLabel
+lw $t0,keyMode
+beqz $t0,chooseRunFooter
+nop
+la $s1,mmioDelete
+la $s2,mmioExit
+b footerLabels
+nop
+chooseRunFooter:
+lw $t0,liveConsole
+bnez $t0,footerLabels
+nop
+la $s0,terminalSubmit
+la $s1,terminalDelete
+la $s2,terminalRestart
+footerLabels:
+move $a0,$s0
+li $a1,36
+li $a2,452
+li $a3,0x173345
+jal drawString
+nop
+move $a0,$s1
+li $a1,266
+li $a2,452
+li $a3,0x173345
+jal drawString
+nop
+la $a0,clearLabel
+li $a1,36
+li $a2,481
+li $a3,0x173345
+jal drawString
+nop
+move $a0,$s2
+li $a1,266
+li $a2,481
+li $a3,0x173345
+jal drawString
 nop
 renderFooterDone:
 lw $s0,0($sp)

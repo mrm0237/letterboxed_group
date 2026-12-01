@@ -108,6 +108,17 @@ flightFrame:
     li $a3,3
     jal skySprite
     nop
+    # One tiny glint trails the ship near the top of its flight.
+    blt $s1,12,flightPresent
+    nop
+    la $a0,sky_spark
+    addiu $a1,$s1,390
+    li $a2,128
+    subu $a2,$a2,$s1
+    li $a3,2
+    jal skySprite
+    nop
+flightPresent:
     la $t0,backBuffer
     la $t1,imageBuffer
     li $t2,167480             # (81*512 + 398) * 4

@@ -104,6 +104,10 @@ consoleInputReady:
     la $t0,line
     lb $t1,0($t0)
     beq $t1,47,slashCommand
+    lw $t2,liveConsole
+    beqz $t2,consoleCheckFinished
+    beq $t1,48,restartRound       # 0 is available even if R is on the board.
+consoleCheckFinished:
     # All two-key commands have length two, below the minimum word length.
     lw $t2,finished
     beqz $t2,activeInput
@@ -114,6 +118,7 @@ consoleInputReady:
     b afterWin
 activeInput:
     sw $zero,statusText
+    beq $t1,49,eraseWord
     beq $t1,45,deleteOne
     la $a0,line
     jal word_length
@@ -142,6 +147,7 @@ readKeys:
     beq $v0,27,leaveKeys
     beq $v0,10,submitDraft
     beq $v0,13,submitDraft
+    beq $v0,49,eraseWord
     beq $v0,8,deleteOne
     beq $v0,127,deleteOne
     move $t0,$v0
@@ -178,6 +184,14 @@ appendValid:
     li $a0,76
     jal soundCue
     b echoDraft
+# The connector, if present, is always the first character and path index.
+eraseWord:
+    move $s3,$zero
+    lw $t0,connector
+    sne $t0,$t0,$zero
+    sw $t0,currentLength
+    sb $zero,currentWord($t0)
+    b deleteCue
 deleteOne:
     move $s3,$zero
     lw $t0,currentLength
@@ -189,6 +203,7 @@ canDelete:
     addiu $t0,$t0,-1
     sw $t0,currentLength
     sb $zero,currentWord($t0)
+deleteCue:
     li $a0,60
     jal soundCue
 echoDraft:
@@ -303,6 +318,12 @@ reject:
     jal soundCue
     sw $s1,statusText
     jal redraw
+    lw $t0,keyMode
+    bnez $t0,readTurn
+    lw $t0,liveConsole
+    beqz $t0,readTurn
+    la $a0,recoveryHelp
+    jal puts
     b readTurn
 wonRound:
     la $t0,winTitle
