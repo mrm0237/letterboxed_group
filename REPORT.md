@@ -53,7 +53,7 @@ The original repository README assigned the roles below. Each member should veri
 | Team member | Original project responsibility | Rehearsal question |
 |---|---|---|
 | Eadan Lachover | Input, main loop, integration and testing | How can a typed word and an MMIO draft share the same rules? Which fields can change only after validation? |
-| Elise Morhack | Validation, used letters, win and par logic | How do integer division and a 12-bit mask enforce two different rules? |
+| Elise Morhack | Validation, used letters, and win logic | How do integer division and a 12-bit mask enforce two different rules? |
 | Riggs McLeod | Dictionary and puzzle generation | Why use backtracking, and how does the retry limit preserve playability? |
 | Connor Burley | Graphics and bitmap rendering | How does a board index become a pixel address? Why draw only changed display pixels? |
 
